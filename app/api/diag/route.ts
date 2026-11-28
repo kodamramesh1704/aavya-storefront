@@ -17,7 +17,7 @@ export async function GET() {
     keyKind, keyLength: key.length, keyHasWhitespace: /\s/.test(key),
   };
   try {
-    const r = await fetch(`${url.replace(/\/$/, '')}/rest/v1/products?select=id&limit=3`, { headers: { apikey: key, Prefer: 'count=exact' }, cache: 'no-store' });
+    const r = await fetch(`${url.replace(/\/$/, '')}/rest/v1/products?select=id&limit=3`, { headers: { apikey: key, ...(key.startsWith('eyJ') ? { Authorization: `Bearer ${key}` } : {}), Prefer: 'count=exact' }, cache: 'no-store' });
     out.restStatus = r.status;
     out.contentRange = r.headers.get('content-range');
     const t = await r.text();

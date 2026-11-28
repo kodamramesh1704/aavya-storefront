@@ -17,7 +17,7 @@ const BUCKET = 'product-images';
 async function api(p, { method = 'GET', body, headers = {}, raw } = {}) {
   const res = await fetch(`${URL_}${p}`, {
     method,
-    headers: { apikey: KEY, ...(raw ? {} : { 'content-type': 'application/json' }), ...headers },
+    headers: { apikey: KEY, ...(KEY.startsWith('eyJ') ? { Authorization: `Bearer ${KEY}` } : {}), ...(raw ? {} : { 'content-type': 'application/json' }), ...headers },
     body: raw ?? (body === undefined ? undefined : JSON.stringify(body)),
   });
   const text = await res.text();

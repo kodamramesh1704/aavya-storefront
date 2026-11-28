@@ -11,6 +11,14 @@
 export const SB_URL = process.env.SUPABASE_URL?.replace(/\/$/, '') ?? '';
 const SB_KEY = process.env.SUPABASE_SECRET_KEY ?? '';
 export const sbEnabled = Boolean(SB_URL && SB_KEY);
+
+/**
+ * Auth headers for server-side calls. New `sb_secret_…` keys go in `apikey` only.
+ * Legacy JWT keys (service_role, `eyJ…`) must ALSO be sent as a Bearer token:
+ * without it Supabase treats the request as `anon`, and RLS returns no rows.
+ */
+const authHeaders = (): Record<string, string> =>
+  SB_KEY.startsWith('eyJ') ? { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}` } : { apikey: SB_KEY };
 export const BUCKET = 'product-images';
 
 type Opts = { method?: string; body?: unknown; prefer?: string; revalidate?: number | false; tags?: string[] };
@@ -32,7 +40,7 @@ async function call(url: string, init: RequestInit & { next?: { revalidate?: num
 
 /** PostgREST: rest('products?select=*&status=eq.active') */
 export function rest<T = unknown>(path: string, o: Opts = {}): Promise<T> {
-  const headers: Record<string, string> = { apikey: SB_KEY, 'content-type': 'application/json' };
+  const headers: Record<string, string> = { ...authHeaders(), 'content-type': 'application/json' };
   if (o.prefer) headers.Prefer = o.prefer;
   const cacheable = (o.method ?? 'GET') === 'GET' && o.revalidate !== undefined;
   return call(`${SB_URL}/rest/v1/${path}`, {
@@ -48,7 +56,7 @@ export const publicImageUrl = (path: string) => `${SB_URL}/storage/v1/object/pub
 export async function uploadImage(path: string, bytes: Buffer | Uint8Array, contentType: string) {
   await call(`${SB_URL}/storage/v1/object/${BUCKET}/${path}`, {
     method: 'POST',
-    headers: { apikey: SB_KEY, 'content-type': contentType, 'x-upsert': 'true', 'cache-control': 'max-age=31536000' },
+    headers: { ...authHeaders(), 'content-type': contentType, 'x-upsert': 'true', 'cache-control': 'max-age=31536000' },
     body: bytes as BodyInit,
     cache: 'no-store',
   });
@@ -59,7 +67,7 @@ export async function removeImages(paths: string[]) {
   if (!paths.length) return;
   await call(`${SB_URL}/storage/v1/object/${BUCKET}`, {
     method: 'DELETE',
-    headers: { apikey: SB_KEY, 'content-type': 'application/json' },
+    headers: { ...authHeaders(), 'content-type': 'application/json' },
     body: JSON.stringify({ prefixes: paths }),
     cache: 'no-store',
   });
