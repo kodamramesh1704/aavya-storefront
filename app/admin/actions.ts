@@ -121,7 +121,7 @@ export async function deleteProduct(id: string) {
   redirect('/admin/products?deleted=1');
 }
 
-/** Uploads one image: resized to max 1600px, converted to WebP, stored in Supabase Storage. */
+/** Uploads one image (form field `kind`: product | banner-desktop | banner-mobile), resized, converted to WebP, stored in Supabase Storage. */
 export async function uploadProductImage(form: FormData): Promise<{ ok: true; url: string; path: string } | { ok: false; error: string }> {
   await requireAdmin();
   const file = form.get('file');
@@ -129,8 +129,11 @@ export async function uploadProductImage(form: FormData): Promise<{ ok: true; ur
   if (!/^image\/(jpeg|png|webp|avif)$/.test(file.type)) return { ok: false, error: `${file.name}: use a JPG, PNG, WebP or AVIF image.` };
   if (file.size > 4 * 1024 * 1024) return { ok: false, error: `${file.name} is larger than 4 MB. Export a smaller version and try again.` };
   try {
-    const webp = await sharp(Buffer.from(await file.arrayBuffer())).rotate().resize({ width: 1600, height: 2133, fit: 'inside', withoutEnlargement: true }).webp({ quality: 82 }).toBuffer();
-    const path = `products/${new Date().toISOString().slice(0, 7)}/${randomUUID()}.webp`;
+    const kind = String(form.get('kind') ?? 'product');
+    const box = kind === 'banner-desktop' ? { width: 2400, height: 1400 } : kind === 'banner-mobile' ? { width: 1200, height: 1800 } : { width: 1600, height: 2133 };
+    const webp = await sharp(Buffer.from(await file.arrayBuffer())).rotate().resize({ ...box, fit: 'inside', withoutEnlargement: true }).webp({ quality: 82 }).toBuffer();
+    const folder = kind.startsWith('banner') ? 'banners' : 'products';
+    const path = `${folder}/${new Date().toISOString().slice(0, 7)}/${randomUUID()}.webp`;
     const url = await uploadImage(path, webp, 'image/webp');
     return { ok: true, url, path };
   } catch (e) {
@@ -150,4 +153,75 @@ export async function updateOrderStatus(id: string, status: string): Promise<{ o
   } catch (e) {
     return { ok: false, error: (e as Error).message };
   }
+}
+
+// ---------------- Homepage banners ----------------
+export type BannerInput = {
+  id?: string; active: boolean; eyebrow: string; title: string; body: string; ctaLabel: string; ctaHref: string;
+  desktopUrl: string; desktopPath: string | null; mobileUrl: string; mobilePath: string | null; alt: string;
+};
+
+function refreshHome() {
+  revalidateTag('banners');
+  revalidatePath('/');
+  revalidatePath('/admin/banners');
+}
+
+export async function saveBanner(b: BannerInput): Promise<SaveResult> {
+  await requireAdmin();
+  if (!b.title.trim()) return { ok: false, error: 'Headline is required.', field: 'title' };
+  if (!b.desktopUrl) return { ok: false, error: 'Upload a desktop image.', field: 'desktop' };
+  if (!b.mobileUrl) return { ok: false, error: 'Upload a mobile image (portrait works best).', field: 'mobile' };
+  if (!b.alt.trim()) return { ok: false, error: 'Describe the image in the alt text field.', field: 'alt' };
+  if (!/^(\/|https:\/\/)/.test(b.ctaHref.trim())) return { ok: false, error: 'Button link must start with / (e.g. /collections/festive) or https://', field: 'ctaHref' };
+  const row = {
+    active: b.active, eyebrow: b.eyebrow.trim(), title: b.title.trim(), body: b.body.trim(), cta_label: b.ctaLabel.trim() || 'Shop now', cta_href: b.ctaHref.trim(),
+    desktop_url: b.desktopUrl, desktop_path: b.desktopPath, mobile_url: b.mobileUrl, mobile_path: b.mobilePath, alt: b.alt.trim(), updated_at: new Date().toISOString(),
+  };
+  try {
+    let id = b.id;
+    if (id) {
+      const [prev] = await rest<{ desktop_path: string | null; mobile_path: string | null }[]>(`banners?select=desktop_path,mobile_path&id=eq.${id}`);
+      await rest(`banners?id=eq.${id}`, { method: 'PATCH', body: row });
+      const stale = [prev?.desktop_path, prev?.mobile_path].filter((p): p is string => !!p && p !== b.desktopPath && p !== b.mobilePath);
+      await removeImages(stale).catch(() => {});
+    } else {
+      const last = await rest<{ position: number }[]>('banners?select=position&order=position.desc&limit=1');
+      const [created] = await rest<{ id: string }[]>('banners', { method: 'POST', body: { ...row, position: (last[0]?.position ?? -1) + 1 }, prefer: 'return=representation' });
+      id = created.id;
+    }
+    refreshHome();
+    return { ok: true, id: id! };
+  } catch (e) {
+    return { ok: false, error: `Could not save: ${(e as Error).message}` };
+  }
+}
+
+export async function deleteBanner(id: string) {
+  await requireAdmin();
+  const [b] = await rest<{ desktop_path: string | null; mobile_path: string | null }[]>(`banners?select=desktop_path,mobile_path&id=eq.${id}`);
+  await rest(`banners?id=eq.${id}`, { method: 'DELETE' });
+  await removeImages([b?.desktop_path, b?.mobile_path].filter((p): p is string => !!p)).catch(() => {});
+  refreshHome();
+  redirect('/admin/banners?deleted=1');
+}
+
+export async function setBannerActive(id: string, active: boolean) {
+  await requireAdmin();
+  await rest(`banners?id=eq.${id}`, { method: 'PATCH', body: { active, updated_at: new Date().toISOString() } });
+  refreshHome();
+}
+
+/** Moves a banner one place up (-1) or down (+1) by swapping positions with its neighbour. */
+export async function moveBanner(id: string, dir: -1 | 1) {
+  await requireAdmin();
+  const rows = await rest<{ id: string; position: number }[]>('banners?select=id,position&order=position.asc');
+  const i = rows.findIndex((r) => r.id === id);
+  const j = i + dir;
+  if (i < 0 || j < 0 || j >= rows.length) return;
+  // Normalise positions to 0..n-1, then swap.
+  const order = rows.map((r) => r.id);
+  [order[i], order[j]] = [order[j], order[i]];
+  await Promise.all(order.map((rid, pos) => rest(`banners?id=eq.${rid}`, { method: 'PATCH', body: { position: pos } })));
+  refreshHome();
 }

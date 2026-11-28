@@ -3,18 +3,13 @@ import Link from 'next/link';
 import { brand } from '@/brand.config';
 import { CATEGORIES, OCCASIONS } from '@/lib/catalog';
 import { getAllProducts, getBestsellers, getNewArrivals } from '@/lib/api';
-import { HeroCarousel, type Slide } from '@/components/home/HeroCarousel';
+import { HeroCarousel } from '@/components/home/HeroCarousel';
+import { getHeroSlides } from '@/lib/banners';
 import { ProductTabs } from '@/components/home/Tabs';
 import { ShopTheLook } from '@/components/home/ShopTheLook';
 import { ProductRail, SectionHeading } from '@/components/ui/ProductRail';
 import { Icon } from '@/components/ui/Icon';
 
-// Placeholder merchandising content: in production this comes from a CMS.
-const SLIDES: Slide[] = [
-  { desktop: '/placeholder/hero-1-desktop.webp', mobile: '/placeholder/hero-1-mobile.webp', alt: 'Model in a rust block-printed kurta set against arched doorways', eyebrow: 'New Season', title: 'The Festive Edit', text: 'Zari, mirror work and rich silks, made for the season of celebrations.', cta: 'Shop the Edit', href: '/collections/festive' },
-  { desktop: '/placeholder/hero-2-desktop.webp', mobile: '/placeholder/hero-2-mobile.webp', alt: 'Teal linen co-ord set in soft morning light', eyebrow: brand.subBrands[0].name, title: 'Made for Every Day', text: 'Breathable cottons and linens with quiet, handcrafted detail.', cta: 'Shop Everyday', href: '/collections/everyday' },
-  { desktop: '/placeholder/hero-3-desktop.webp', mobile: '/placeholder/hero-3-mobile.webp', alt: 'Maroon embroidered lehenga in a heritage courtyard', eyebrow: 'Bridal & Festive', title: 'Heirlooms in the Making', text: 'Lehengas and sarees, hand-finished over hundreds of hours.', cta: 'Explore Bridal', href: '/collections/bridal-festive' },
-];
 
 const PROMISES = [
   { icon: 'truck', title: 'Free Shipping', text: `On orders above ₹${brand.shipping.freeThreshold.toLocaleString('en-IN')}` },
@@ -24,13 +19,13 @@ const PROMISES = [
 ];
 
 export default async function Home() {
-  const [all, everyday, couture, best, products] = await Promise.all([getNewArrivals(), getNewArrivals('everyday'), getNewArrivals('couture'), getBestsellers(), getAllProducts()]);
+  const [all, everyday, couture, best, products, slides] = await Promise.all([getNewArrivals(), getNewArrivals('everyday'), getNewArrivals('couture'), getBestsellers(), getAllProducts(), getHeroSlides()]);
   const looks = [0, 1, 2, 3, 4, 5].map((i) => ({ image: `/placeholder/insta-${i + 1}.webp`, products: products.length ? [products[(i * 7) % products.length], products[(i * 7 + 38) % products.length]].filter(Boolean) : [] }));
 
   return (
     <>
       {/* 1. Hero */}
-      <HeroCarousel slides={SLIDES} />
+      <HeroCarousel slides={slides} />
 
       {/* 2. Sub-brand split */}
       <section aria-label="Our lines" className="container grid gap-4 py-12 md:grid-cols-2 md:py-16">

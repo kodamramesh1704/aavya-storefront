@@ -28,3 +28,11 @@
 - `supabase/schema.sql` (RLS on all tables, no public policies) and `scripts/import-to-supabase.mjs`.
 ### Verified
 - Products, images and stock served from Supabase; checkout order stored with server-computed total; stock decremented; ₹1 price tampering ignored (charged real price); over-stock order rejected; image upload/read/delete via Storage; admin routes redirect to login without a session; login page axe-clean.
+
+## Homepage banners in admin
+### Added
+- Admin → Homepage banners: add/edit/delete, reorder, show/hide; separate desktop and mobile images (auto-resized WebP), required alt text, link suggestions, live preview. Stored in the `banners` table (in `supabase/schema.sql`); homepage reads them with a 60s cache, refreshed on every save.
+### Fixed
+- Hero carousel: outgoing and incoming slide text no longer overlap during the cross-fade; controls stay above the active slide.
+- Supabase legacy `service_role` keys are now also sent as a Bearer token (production previously read zero rows).
+- `/sale` grid is server-rendered (crawlable).

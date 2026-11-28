@@ -40,6 +40,7 @@ Route groups: `app/(shop)` has the full header and footer; `app/checkout` is a d
 3. Optional demo data: `SUPABASE_URL=… SUPABASE_SECRET_KEY=… node scripts/import-to-supabase.mjs`
 4. Create the admin login: Supabase → Authentication → Users → **Add user** (tick *Auto Confirm*). Then allow that email: `insert into admin_users(email) values ('you@brand.com');`
 5. Log in at `/admin`. Remove an email from `admin_users` to revoke access instantly.
+6. **Homepage banners:** Admin → Homepage banners. Add, edit, reorder (↑ ↓) and show/hide hero slides, each with a desktop (landscape) and mobile (portrait) image and required alt text. With no active banners the store falls back to the defaults in `lib/banners.ts`.
 
 Without these env vars the store runs on the bundled demo catalogue and `/admin` shows a setup message.
 

@@ -88,3 +88,33 @@ revoke all on function public.decrement_stock(uuid, text, integer) from public, 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('product-images', 'product-images', true, 5242880, array['image/webp','image/jpeg','image/png','image/avif'])
 on conflict (id) do update set public = true, file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
+
+-- Homepage hero banners, managed from /admin/banners. Idempotent.
+create table if not exists public.banners (
+  id uuid primary key default gen_random_uuid(),
+  position integer not null default 0,
+  active boolean not null default true,
+  eyebrow text not null default '',
+  title text not null check (length(trim(title)) > 0),
+  body text not null default '',
+  cta_label text not null default 'Shop now',
+  cta_href text not null default '/collections/new-arrivals',
+  desktop_url text not null,
+  desktop_path text,
+  mobile_url text not null,
+  mobile_path text,
+  alt text not null check (length(trim(alt)) > 0),   -- WCAG 1.1.1
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists banners_position_idx on public.banners(position);
+alter table public.banners enable row level security;
+
+-- Seed the three demo slides once (only when the table is empty).
+insert into public.banners (position, eyebrow, title, body, cta_label, cta_href, desktop_url, mobile_url, alt)
+select * from (values
+  (0, 'New Season', 'The Festive Edit', 'Zari, mirror work and rich silks, made for the season of celebrations.', 'Shop the Edit', '/collections/festive', '/placeholder/hero-1-desktop.webp', '/placeholder/hero-1-mobile.webp', 'Model in a rust block-printed kurta set against arched doorways'),
+  (1, 'Aavya Everyday', 'Made for Every Day', 'Breathable cottons and linens with quiet, handcrafted detail.', 'Shop Everyday', '/collections/everyday', '/placeholder/hero-2-desktop.webp', '/placeholder/hero-2-mobile.webp', 'Teal linen co-ord set in soft morning light'),
+  (2, 'Bridal & Festive', 'Heirlooms in the Making', 'Lehengas and sarees, hand-finished over hundreds of hours.', 'Explore Bridal', '/collections/bridal-festive', '/placeholder/hero-3-desktop.webp', '/placeholder/hero-3-mobile.webp', 'Maroon embroidered lehenga in a heritage courtyard')
+) as v(position, eyebrow, title, body, cta_label, cta_href, desktop_url, mobile_url, alt)
+where not exists (select 1 from public.banners);
