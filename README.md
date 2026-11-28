@@ -30,6 +30,19 @@ npm run seed       # regenerate data/products.json + placeholder images
 
 Route groups: `app/(shop)` has the full header and footer; `app/checkout` is a distraction-free layout.
 
+## Admin panel (Supabase)
+
+1. Create a Supabase project (region: Mumbai). In **SQL Editor**, run `supabase/schema.sql`.
+2. In Vercel → Settings → Environment Variables add:
+   - `SUPABASE_URL` = `https://<project-ref>.supabase.co`
+   - `SUPABASE_SECRET_KEY` = the **service_role** key (Project Settings → API Keys → Legacy) or a `sb_secret_…` key. Server-only; never expose it.
+   Then redeploy.
+3. Optional demo data: `SUPABASE_URL=… SUPABASE_SECRET_KEY=… node scripts/import-to-supabase.mjs`
+4. Create the admin login: Supabase → Authentication → Users → **Add user** (tick *Auto Confirm*). Then allow that email: `insert into admin_users(email) values ('you@brand.com');`
+5. Log in at `/admin`. Remove an email from `admin_users` to revoke access instantly.
+
+Without these env vars the store runs on the bundled demo catalogue and `/admin` shows a setup message.
+
 ## Onboarding a new client in under 1 hour
 
 **1. Brand (10 min).** Edit `brand.config.ts`:

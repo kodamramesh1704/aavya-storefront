@@ -19,3 +19,12 @@
 - PLP layout shift under throttled streaming (SEO block moved inside the Suspense boundary).
 ### Verified
 - axe WCAG 2.1 AA: 0 violations (15 pages × desktop/mobile). Lighthouse mobile: Perf 92–95, A11y/BP/SEO 100 on home, PLP and PDP.
+
+## Admin panel (Supabase)
+### Added
+- `/admin` (noindex): login via Supabase Auth limited to emails in `admin_users`, signed 7-day session cookie; dashboard (stats, recent orders, low stock); product list with search/status filter; product editor (images with mandatory alt text, auto WebP resize, reorder; sizes and stock; colours; MRP/sale price; category, line, occasions, collections, New/Bestseller; draft/publish; delete); orders list with status updates.
+- Storefront reads from Supabase when `SUPABASE_URL` + `SUPABASE_SECRET_KEY` are set (60s cache, revalidated on every admin save); falls back to the demo catalogue otherwise.
+- Order API re-prices lines from the database, rejects over-stock orders, decrements stock atomically and stores the order.
+- `supabase/schema.sql` (RLS on all tables, no public policies) and `scripts/import-to-supabase.mjs`.
+### Verified
+- Products, images and stock served from Supabase; checkout order stored with server-computed total; stock decremented; ₹1 price tampering ignored (charged real price); over-stock order rejected; image upload/read/delete via Storage; admin routes redirect to login without a session; login page axe-clean.
