@@ -10,15 +10,16 @@ export async function GET() {
   if (key.startsWith('sb_secret_')) keyKind = 'sb_secret';
   else if (key.startsWith('sb_publishable_')) keyKind = 'sb_publishable';
   else if (key.startsWith('eyJ')) {
-    try { keyKind = 'jwt:' + JSON.parse(Buffer.from(key.split('.')[1], 'base64url').toString()).role; } catch { keyKind = 'jwt:unreadable'; }
+    try { const c = JSON.parse(Buffer.from(key.split('.')[1], 'base64url').toString()); keyKind = `jwt:${c.role} ref:${c.ref}`; } catch { keyKind = 'jwt:unreadable'; }
   } else if (key) keyKind = 'other';
   const out: Record<string, unknown> = {
     urlHost: url.replace(/^https?:\/\//, '').replace(/\/.*/, ''), urlHasPath: /supabase\.co\/./.test(url),
     keyKind, keyLength: key.length, keyHasWhitespace: /\s/.test(key),
   };
   try {
-    const r = await fetch(`${url.replace(/\/$/, '')}/rest/v1/products?select=id&limit=3`, { headers: { apikey: key }, cache: 'no-store' });
+    const r = await fetch(`${url.replace(/\/$/, '')}/rest/v1/products?select=id&limit=3`, { headers: { apikey: key, Prefer: 'count=exact' }, cache: 'no-store' });
     out.restStatus = r.status;
+    out.contentRange = r.headers.get('content-range');
     const t = await r.text();
     out.restRows = r.ok ? JSON.parse(t).length : t.slice(0, 120);
   } catch (e) {
