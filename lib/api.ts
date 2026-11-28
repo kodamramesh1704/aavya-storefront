@@ -9,7 +9,7 @@ import raw from '@/data/products.json';
 import type { Product } from '@/types';
 import { getCollectionMeta } from './catalog';
 import { sort } from './product-utils';
-import { rest, sbEnabled } from './supabase';
+import { keyProblem, rest, sbEnabled } from './supabase';
 export { discountPct, sort, applyFilters } from './product-utils';
 export { checkPincode, lookupPincode, type PincodeResult } from './pincode';
 
@@ -39,6 +39,11 @@ export function rowToProduct(r: Row): Product {
 
 async function load(): Promise<Product[]> {
   if (!sbEnabled) return demo;
+  const problem = keyProblem();
+  if (problem) {
+    console.error('[api] ' + problem + ' Serving the demo catalogue until it is fixed.');
+    return demo;
+  }
   try {
     const rows = await rest<Row[]>(`products?select=${PRODUCT_SELECT}&status=eq.active&order=created_at.desc`, { revalidate: 60, tags: ['products'] });
     if (!rows.length) console.warn('[api] Supabase returned 0 active products. If the store should have products, check that SUPABASE_SECRET_KEY is the service_role/secret key (anon keys are blocked by RLS).');
