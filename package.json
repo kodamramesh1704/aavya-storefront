@@ -18,7 +18,8 @@
     "next": "^15.5.29",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "zustand": "^5.1.0"
+    "zustand": "^5.1.0",
+    "sharp": "^0.35.5"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",
@@ -26,7 +27,6 @@
     "@types/react-dom": "^19.3.0",
     "autoprefixer": "^10.6.2",
     "postcss": "^8.5.32",
-    "sharp": "^0.35.5",
     "tailwindcss": "^3.4.19",
     "typescript": "^5.9.3"
   }

@@ -109,8 +109,16 @@ export function CheckoutView() {
       delivery: { method: delivery, fee: shipFee, eta }, payment: { method: PAYMENT_METHODS.find((m) => m.id === payment)!.label, fee: codFee },
       lines: cart.lines, subtotal: t.subtotal, discount: t.discount, coupon: t.couponApplied, giftWrap: cart.giftWrap, total: t.total, status: 'Placed',
     };
+    let saved: { ok: boolean; error?: string; total?: number };
+    try {
+      const r = await fetch('/api/orders', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(order) });
+      saved = await r.json();
+    } catch {
+      saved = { ok: false, error: 'Network problem. Check your connection and try again.' };
+    }
+    if (!saved.ok) { setPlacing(false); setErrors({ payment: saved.error ?? 'We could not place your order. Please try again.' }); return; }
+    if (saved.total) order.total = saved.total; // server-computed total is authoritative
     addOrder(order);
-    fetch('/api/orders', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(order) }).catch(() => {});
     try { sessionStorage.setItem('av-last-order', JSON.stringify(order)); } catch {}
     router.push(`/order/${id}`);
     cart.clear();

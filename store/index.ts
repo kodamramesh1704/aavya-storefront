@@ -26,7 +26,6 @@ type CartState = {
   removeCoupon: () => void;
   setGift: (on: boolean, msg?: string) => void;
 };
-export const GIFT_WRAP_FEE = 99;
 
 export const useCart = create<CartState>()(
   persist(
@@ -61,23 +60,8 @@ export const useCart = create<CartState>()(
   )
 );
 
-export const cartSubtotal = (lines: CartLine[]) => lines.reduce((s, l) => s + l.price * l.qty, 0);
-export const cartMrp = (lines: CartLine[]) => lines.reduce((s, l) => s + (l.compareAtPrice ?? l.price) * l.qty, 0);
-export const cartCount = (lines: CartLine[]) => lines.reduce((s, l) => s + l.qty, 0);
-
-export function computeTotals(lines: CartLine[], coupon: string | null, giftWrap: boolean, shippingFee?: number, paymentFee = 0) {
-  const subtotal = cartSubtotal(lines);
-  const c = coupon ? brand.coupons[coupon] : null;
-  const couponValid = c && (!c.min || subtotal >= c.min);
-  const discount = couponValid ? (c!.type === 'percent' ? Math.round((subtotal * c!.value) / 100) : c!.value) : 0;
-  const afterDiscount = subtotal - discount;
-  const shipping = shippingFee ?? (afterDiscount >= brand.shipping.freeThreshold || lines.length === 0 ? 0 : brand.shipping.standardFee);
-  const gift = giftWrap ? GIFT_WRAP_FEE : 0;
-  const total = afterDiscount + shipping + gift + paymentFee;
-  // Prices are GST-inclusive; show the embedded GST for transparency (assumes 12% apparel slab for display only).
-  const gst = Math.round(total - total / 1.12);
-  return { subtotal, mrp: cartMrp(lines), discount, couponApplied: couponValid ? coupon : null, shipping, gift, paymentFee, total, gst };
-}
+export { cartSubtotal, cartMrp, cartCount, computeTotals, GIFT_WRAP_FEE } from '@/lib/pricing';
+import { cartSubtotal } from '@/lib/pricing';
 
 // ---------------- Wishlist ----------------
 type WishState = { ids: string[]; toggle: (id: string) => void; has: (id: string) => boolean; remove: (id: string) => void };
