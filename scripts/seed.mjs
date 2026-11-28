@@ -1,7 +1,8 @@
 // Generates data/products.json + neutral placeholder images in public/placeholder.
 // Deterministic (seeded RNG) so every client starts with the same demo catalogue.
 // Usage: npm run seed            (always regenerates)
-//        node scripts/seed.mjs --if-missing   (used by predev/prebuild; skips if images exist)
+//        node scripts/seed.mjs --if-missing   (predev/prebuild: renders images for the committed
+//                                              catalogue if missing; never rewrites products.json)
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import sharp from 'sharp';
@@ -89,7 +90,8 @@ const write = (svg, file, q = 72) => sharp(Buffer.from(svg)).webp({ quality: q }
 async function main() {
   if (process.argv.includes('--if-missing')) {
     const existing = await fs.readdir(PRODUCT_IMG_DIR).catch(() => []);
-    if (existing.length > 0) return console.log('Placeholder images present, skipping seed.');
+    if (existing.length > 0) return console.log('Placeholder images present, skipping.');
+    return imagesFromCatalogue();
   }
   await fs.mkdir(PRODUCT_IMG_DIR, { recursive: true });
   const products = [];
@@ -168,6 +170,12 @@ async function main() {
   });
   await fs.writeFile(path.join(ROOT, 'data/products.json'), JSON.stringify(products, null, 2));
 
+  await writeScenes();
+  console.log(`Seeded ${products.length} products, ${products.filter((p) => p.compareAtPrice).length} on sale.`);
+}
+
+/** Editorial/marketing placeholder images (hero, tiles, lookbook…). */
+async function writeScenes() {
   // ---------- Editorial / marketing placeholders ----------
   const scenes = [
     ['hero-1-desktop', 2400, 1100, '#B5532F'], ['hero-1-mobile', 900, 1400, '#B5532F'],
@@ -187,6 +195,24 @@ async function main() {
   for (let i = 1; i <= 6; i++) await write(sceneSvg(1200, 1500, tones[(i + 2) % 8], i * 3), path.join(IMG_DIR, `look-${i}.webp`));
   for (let i = 1; i <= 6; i++) await write(sceneSvg(900, 900, tones[(i + 4) % 8], i * 5), path.join(IMG_DIR, `craft-${i}.webp`));
 
-  console.log(`Seeded ${products.length} products, ${products.filter((p) => p.compareAtPrice).length} on sale.`);
 }
+
+/**
+ * Build-time mode (--if-missing): render product images for the COMMITTED
+ * data/products.json. Never rewrites the catalogue, so image file names always
+ * match the data (and any rows imported into Supabase), whatever the Node version.
+ */
+async function imagesFromCatalogue() {
+  const products = JSON.parse(await fs.readFile(path.join(ROOT, 'data/products.json'), 'utf8'));
+  const shapeOf = Object.fromEntries(CATEGORIES.map((c) => [c.slug, c.shape]));
+  await fs.mkdir(PRODUCT_IMG_DIR, { recursive: true });
+  for (const p of products) {
+    for (const [k, img] of p.images.entries()) {
+      await write(productSvg(shapeOf[p.category] ?? 'kurta', p.colors[0].hex, k), path.join(ROOT, 'public', img.src));
+    }
+  }
+  await writeScenes();
+  console.log(`Rendered placeholder images for ${products.length} catalogue products (catalogue unchanged).`);
+}
+
 main();
