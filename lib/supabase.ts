@@ -80,5 +80,26 @@ export async function verifyPassword(email: string, password: string): Promise<s
   }
 }
 
+/**
+ * Detects the most common setup mistake: pasting the anon / publishable key
+ * (which RLS blocks from reading anything) instead of the service_role / secret key.
+ */
+export function keyProblem(): string | null {
+  if (!SB_KEY || SB_KEY === 'proxy-injected') return null;
+  if (SB_KEY.startsWith('sb_publishable_')) return 'SUPABASE_SECRET_KEY contains the publishable key. Use the secret key (sb_secret_…) or the legacy service_role key.';
+  if (SB_KEY.startsWith('eyJ')) {
+    try {
+      const role = JSON.parse(Buffer.from(SB_KEY.split('.')[1], 'base64url').toString()).role;
+      if (role !== 'service_role') return `SUPABASE_SECRET_KEY contains the “${role}” key. Use the service_role key (Project Settings → API Keys → Legacy → service_role).`;
+    } catch {
+      return 'SUPABASE_SECRET_KEY is not a valid key. Copy it again with the copy button.';
+    }
+  } else if (!SB_KEY.startsWith('sb_secret_')) {
+    return 'SUPABASE_SECRET_KEY does not look like a Supabase key. Copy the service_role or sb_secret_ key again.';
+  }
+  if (/\s/.test(SB_KEY)) return 'SUPABASE_SECRET_KEY contains spaces or line breaks. Paste it again without them.';
+  return null;
+}
+
 /** Key for signing the admin session cookie (derived from the secret key; no extra env var). */
 export const sessionSigningKey = () => `av-admin-session:${SB_KEY}`;

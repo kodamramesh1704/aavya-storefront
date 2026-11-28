@@ -41,6 +41,7 @@ async function load(): Promise<Product[]> {
   if (!sbEnabled) return demo;
   try {
     const rows = await rest<Row[]>(`products?select=${PRODUCT_SELECT}&status=eq.active&order=created_at.desc`, { revalidate: 60, tags: ['products'] });
+    if (!rows.length) console.warn('[api] Supabase returned 0 active products. If the store should have products, check that SUPABASE_SECRET_KEY is the service_role/secret key (anon keys are blocked by RLS).');
     return rows.map(rowToProduct);
   } catch (e) {
     console.error('[api] Supabase read failed, serving demo catalogue:', (e as Error).message);

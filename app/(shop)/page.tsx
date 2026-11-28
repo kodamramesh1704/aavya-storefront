@@ -25,7 +25,7 @@ const PROMISES = [
 
 export default async function Home() {
   const [all, everyday, couture, best, products] = await Promise.all([getNewArrivals(), getNewArrivals('everyday'), getNewArrivals('couture'), getBestsellers(), getAllProducts()]);
-  const looks = [0, 1, 2, 3, 4, 5].map((i) => ({ image: `/placeholder/insta-${i + 1}.webp`, products: [products[(i * 7) % products.length], products[(i * 7 + 38) % products.length]] }));
+  const looks = [0, 1, 2, 3, 4, 5].map((i) => ({ image: `/placeholder/insta-${i + 1}.webp`, products: products.length ? [products[(i * 7) % products.length], products[(i * 7 + 38) % products.length]].filter(Boolean) : [] }));
 
   return (
     <>

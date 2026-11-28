@@ -33,15 +33,15 @@ export default async function Lookbook({ params }: Props) {
         <Breadcrumbs items={[{ label: 'Lookbook' }, { label: l.title }]} />
         <div className="space-y-16 pt-6 md:space-y-24">
           {l.looks.map((look, i) => {
-            const items = look.productIdx.map((x) => products[x % products.length]);
+            const items = products.length ? look.productIdx.map((x) => products[x % products.length]).filter(Boolean) : [];
             return (
               <section key={look.caption} aria-label={look.caption} className={`grid items-center gap-8 md:grid-cols-12 ${i % 2 ? 'md:[&>*:first-child]:order-2' : ''}`}>
                 <div className="relative aspect-[4/5] overflow-hidden bg-line/40 md:col-span-7">
-                  <Image src={look.image} alt={`${look.caption}: ${items.map((p) => p.name).join(' styled with ')}`} fill sizes="(min-width:768px) 58vw, 100vw" className="object-cover" />
+                  <Image src={look.image} alt={items.length ? `${look.caption}: ${items.map((p) => p.name).join(' styled with ')}` : look.caption} fill sizes="(min-width:768px) 58vw, 100vw" className="object-cover" />
                   <span className="absolute left-4 top-4 bg-surface px-3 py-1 text-xs uppercase tracking-wider">{look.caption}</span>
                 </div>
                 <div className="md:col-span-5">
-                  <p className="eyebrow mb-4">Shop this look</p>
+                  {items.length > 0 && <p className="eyebrow mb-4">Shop this look</p>}
                   <ul className="space-y-4">
                     {items.map((p) => (
                       <li key={p.id}>
